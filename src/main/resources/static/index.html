@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <title>DocumentFlow - Panel</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        h2 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; margin-bottom: 20px; }
+        .upload-section { background: #eef2f3; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+        input, button { padding: 12px; margin: 8px 0; border-radius: 6px; border: 1px solid #ccc; width: 100%; box-sizing: border-box; }
+        button { background: #3498db; color: white; border: none; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #2980b9; }
+        .doc-card { border: 1px solid #eee; padding: 15px; margin-bottom: 15px; border-radius: 8px; position: relative; transition: 0.2s; }
+        .doc-card:hover { border-color: #3498db; }
+        .status-badge { display: inline-block; padding: 5px 10px; border-radius: 20px; font-size: 0.85em; font-weight: bold; }
+        .SUBMITTED { background: #d1ecf1; color: #0c5460; }
+        .APPROVED { background: #d4edda; color: #155724; }
+        .REJECTED { background: #f8d7da; color: #721c24; }
+        .audit-area { font-size: 0.8em; color: #666; background: #f9f9f9; padding: 8px; border-radius: 4px; margin-top: 10px; white-space: pre-line; border-left: 3px solid #3498db; }
+        .actions { display: flex; gap: 10px; margin-top: 10px; }
+        .btn-app { background: #2ecc71; width: auto; }
+        .btn-rej { background: #e74c3c; width: auto; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="upload-section">
+        <h2>📄 Yeni Sənəd Yüklə</h2>
+        <input type="file" id="fileInput">
+        <input type="email" id="emailInput" placeholder="Təsdiqləyənin emaili (məs: user@devlab.com)">
+        <button onclick="upload()">Sistemə Göndər</button>
+    </div>
+
+    <h2>📂 Aktiv Sənədlər</h2>
+    <div id="documentList">Yüklənir...</div>
+</div>
+
+<script>
+    function loadDocuments() {
+        fetch('/api/documents')
+            .then(res => res.json())
+            .then(data => {
+                let html = '';
+                data.forEach(doc => {
+                    html += `
+                            <div class="doc-card">
+                                <div>
+                                    <strong>${doc.title}</strong>
+                                    <span class="status-badge ${doc.status}">${doc.status}</span>
+                                    <br><small>Approver: ${doc.approverEmail}</small>
+                                </div>
+                                ${doc.auditLog ? `<div class="audit-area"><strong>Audit Tarixçəsi:</strong>\n${doc.auditLog}</div>` : ''}
+                                <div class="actions">
+                                    <button class="btn-app" onclick="updateStatus(${doc.id}, 'approve')">Təsdiqlə</button>
+                                    <button class="btn-rej" onclick="updateStatus(${doc.id}, 'reject')">İmtina</button>
+                                </div>
+                            </div>`;
+                });
+                document.getElementById('documentList').innerHTML = html || '<p>Sənəd tapılmadı.</p>';
+            });
+    }
+
+    function upload() {
+        const file = document.getElementById('fileInput').files[0];
+        const email = document.getElementById('emailInput').value;
+        if(!file || !email) { alert("Xanaları doldurun!"); return; }
+
+        let formData = new FormData();
+        formData.append("file", file);
+        formData.append("approverEmail", email);
+
+        fetch('/api/documents/upload', { method: 'POST', body: formData })
+            .then(res => { if(res.ok) location.reload(); else alert("Xəta!"); });
+    }
+
+    function updateStatus(id, action) {
+        fetch(`/api/documents/${id}/${action}`, { method: 'POST' })
+            .then(() => loadDocuments());
+    }
+
+    loadDocuments();
+</script>
+</body>
+</html>
